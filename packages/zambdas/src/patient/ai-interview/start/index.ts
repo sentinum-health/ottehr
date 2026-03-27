@@ -19,7 +19,7 @@ import {
   wrapHandler,
   ZambdaInput,
 } from '../../../shared';
-import { invokeChatbot } from '../../../shared/ai';
+import { invokeChatbotVertexAI } from '../../../shared/ai';
 
 export const INTERVIEW_COMPLETED = 'Interview completed.';
 
@@ -213,7 +213,7 @@ async function createQuestionnaireResponse(
   oystehr: Oystehr,
   secrets: Secrets | null
 ): Promise<QuestionnaireResponse> {
-  const firstAIQuestion = (await invokeChatbot([{ role: 'user', content: prompt }], secrets)).content.toString();
+  const firstAIQuestion = await invokeChatbotVertexAI([{ text: prompt }], secrets);
   return oystehr.fhir.create<QuestionnaireResponse>({
     resourceType: 'QuestionnaireResponse',
     status: 'in-progress',

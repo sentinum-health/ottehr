@@ -17,6 +17,7 @@ import CancellationConfirmation from './pages/CancellationConfirmation';
 import CancellationReason from './pages/CancellationReason';
 import CheckIn from './pages/CheckIn';
 import WelcomeBack from './pages/ChoosePatient';
+import ClinicalIntakePage from './pages/ClinicalIntakePage';
 import ConfirmDateOfBirth from './pages/ConfirmDateOfBirth';
 import Homepage from './pages/Homepage';
 import MyPatients from './pages/MyPatients';
@@ -275,11 +276,13 @@ function App(): JSX.Element {
 
   const { user } = useAuth0();
   useEffect(() => {
-    mixpanel.identify();
+    if (VITE_APP_MIXPANEL_TOKEN) {
+      mixpanel.identify();
+    }
   }, []);
   useEffect(() => {
     // user.name = user's verified phone number
-    if (user?.name) {
+    if (user?.name && VITE_APP_MIXPANEL_TOKEN) {
       mixpanel.people.set({
         $phone: user.name,
       });
@@ -310,8 +313,8 @@ function App(): JSX.Element {
               <Routes>
                 {/*<Route path="/" element={<UserFlowRoot />} />*/}
                 <Route path={intakeFlowPageRoute.Homepage.path} element={intakeFlowPageRoute.Homepage.getPage()} />
-                <Route path={'/version'} element={<Version />} />;
-                <Route path={intakeFlowPageRoute.AuthPage.path} element={intakeFlowPageRoute.AuthPage.getPage()} />;
+                <Route path={'/version'} element={<Version />} />
+                <Route path={intakeFlowPageRoute.AuthPage.path} element={intakeFlowPageRoute.AuthPage.getPage()} />
                 <Route path={intakeFlowPageRoute.Welcome.path} element={intakeFlowPageRoute.Welcome.getPage()} />
                 <Route
                   path={intakeFlowPageRoute.InvitedVideoCall.path}
@@ -472,6 +475,7 @@ function App(): JSX.Element {
                   path={intakeFlowPageRoute.TestErrorPage.path}
                   element={intakeFlowPageRoute.TestErrorPage.getPage()}
                 />
+                <Route path="/telehealth-intake" element={<ClinicalIntakePage />} />
                 <Route path="*" element={<Navigate to={intakeFlowPageRoute.Welcome.path} />} />
               </Routes>
             </IntakeClientsProvider>

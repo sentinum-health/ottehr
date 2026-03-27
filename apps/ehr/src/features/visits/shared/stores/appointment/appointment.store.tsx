@@ -74,6 +74,7 @@ export type AppointmentTelemedState = {
   followupEncounters?: Encounter[];
   selectedEncounterId: string | undefined;
   questionnaireResponse: QuestionnaireResponse | undefined;
+  clinicalIntakeQR: QuestionnaireResponse | undefined;
   patientPhotoUrls: string[];
   schoolWorkNoteUrls: string[];
   reviewAndSignData: ReviewAndSignData | undefined;
@@ -155,6 +156,7 @@ const APPOINTMENT_INITIAL: AppointmentTelemedState & AppointmentRawResourcesStat
   followupEncounters: [],
   selectedEncounterId: undefined,
   questionnaireResponse: undefined,
+  clinicalIntakeQR: undefined,
   patientPhotoUrls: [],
   schoolWorkNoteUrls: [],
   reviewAndSignData: undefined,
@@ -338,9 +340,11 @@ const selectAppointmentData = (
 ): (AppointmentTelemedState & InPersonAppointmentState & AppointmentRawResourcesState) | null => {
   if (!data) return null;
 
-  const questionnaireResponse = data?.find(
+  const allQRs = data?.filter(
     (resource: FhirResource) => resource.resourceType === 'QuestionnaireResponse'
-  ) as QuestionnaireResponse;
+  ) as QuestionnaireResponse[];
+  const questionnaireResponse = allQRs?.find((qr) => !qr.questionnaire?.includes('telehealth-clinical-intake'));
+  const clinicalIntakeQR = allQRs?.find((qr) => qr.questionnaire?.includes('telehealth-clinical-intake'));
 
   const parsed = parseBundle(data);
   const appointment = data?.find((resource: FhirResource) => resource.resourceType === 'Appointment') as Appointment;
@@ -382,6 +386,7 @@ const selectAppointmentData = (
     followupEncounters,
     selectedEncounterId: validSelectedEncounterId,
     questionnaireResponse,
+    clinicalIntakeQR,
     patientPhotoUrls: extractPhotoUrlsFromAppointmentData(data),
     schoolWorkNoteUrls:
       (data
@@ -485,7 +490,8 @@ const useGetAppointment = (
             (resource) =>
               resource.resourceType !== 'QuestionnaireResponse' ||
               resource.questionnaire?.includes('https://ottehr.com/FHIR/Questionnaire/intake-paperwork-inperson') ||
-              resource.questionnaire?.includes('https://ottehr.com/FHIR/Questionnaire/intake-paperwork-virtual')
+              resource.questionnaire?.includes('https://ottehr.com/FHIR/Questionnaire/intake-paperwork-virtual') ||
+              resource.questionnaire?.includes('https://ottehr.com/FHIR/Questionnaire/telehealth-clinical-intake')
           );
 
         return selectAppointmentData(data, currentSelectedEncounterId);

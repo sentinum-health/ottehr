@@ -1,0 +1,197 @@
+{
+  "schema-version": "2025-09-25",
+  "fhirResources": {
+    "questionnaire-telehealth-clinical-intake-1_0_0": {
+      "resource": {
+        "resourceType": "Questionnaire",
+        "url": "https://ottehr.com/FHIR/Questionnaire/telehealth-clinical-intake",
+        "version": "1.0.0",
+        "name": "telehealth_clinical_intake",
+        "title": "Telehealth Clinical Intake",
+        "status": "active",
+        "item": [
+          {
+            "linkId": "consents-page",
+            "type": "group",
+            "text": "Telehealth & Administrative Consents",
+            "item": [
+              {
+                "linkId": "private-location",
+                "type": "boolean",
+                "text": "Are you in a private, safe, and well-lit location where we can discuss your medical information?",
+                "required": true
+              },
+              {
+                "linkId": "confirm-name-dob",
+                "type": "string",
+                "text": "Can you please confirm your full name and date of birth?",
+                "required": true
+              },
+              {
+                "linkId": "current-physical-address",
+                "type": "string",
+                "text": "What is your current physical address right now? (Note: This is required for state licensing laws and in case emergency services need to be dispatched).",
+                "required": true
+              },
+              {
+                "linkId": "telehealth-consent",
+                "type": "boolean",
+                "text": "Do you consent to receiving care and evaluation via telehealth today?",
+                "required": true
+              },
+              {
+                "linkId": "audio-video-clear",
+                "type": "boolean",
+                "text": "Can you hear and see me clearly?",
+                "required": true
+              }
+            ]
+          },
+          {
+            "linkId": "chief-complaint-page",
+            "type": "group",
+            "text": "Chief Complaint & History of Present Illness (HPI)",
+            "item": [
+              {
+                "linkId": "primary-reason-visit",
+                "type": "string",
+                "text": "What is the primary reason for your visit today?",
+                "required": true
+              },
+              {
+                "linkId": "symptom-onset-frequency",
+                "type": "string",
+                "text": "When did your symptoms begin, and how often are they occurring?",
+                "required": false
+              },
+              {
+                "linkId": "symptom-severity",
+                "type": "integer",
+                "text": "Can you describe the severity of your symptoms on a scale of 1 to 10?",
+                "required": false
+              },
+              {
+                "linkId": "symptom-modifiers",
+                "type": "string",
+                "text": "Does anything make the symptoms better or worse (e.g., rest, certain movements, over-the-counter medications)?",
+                "required": false
+              },
+              {
+                "linkId": "related-symptoms",
+                "type": "string",
+                "text": "Are you experiencing any other new or related symptoms?",
+                "required": false
+              }
+            ]
+          },
+          {
+            "linkId": "medical-history-page",
+            "type": "group",
+            "text": "Medical & Surgical History",
+            "item": [
+              {
+                "linkId": "chronic-conditions",
+                "type": "string",
+                "text": "Do you have any chronic medical conditions (such as high blood pressure, diabetes, asthma, or heart disease)?",
+                "required": false
+              },
+              {
+                "linkId": "surgical-hospitalization-history",
+                "type": "string",
+                "text": "Have you had any previous surgeries or been hospitalized recently?",
+                "required": false
+              },
+              {
+                "linkId": "specialist-care",
+                "type": "string",
+                "text": "Are you currently under the care of any specialists?",
+                "required": false
+              }
+            ]
+          },
+          {
+            "linkId": "medications-allergies-page",
+            "type": "group",
+            "text": "Medications & Allergies",
+            "item": [
+              {
+                "linkId": "prescription-medications",
+                "type": "text",
+                "text": "What prescription medications are you currently taking? (Please include the dosage and how often you take them).",
+                "required": false
+              },
+              {
+                "linkId": "otc-vitamins-supplements",
+                "type": "string",
+                "text": "Are you taking any over-the-counter medications, vitamins, or herbal supplements?",
+                "required": false
+              },
+              {
+                "linkId": "allergies-reactions",
+                "type": "string",
+                "text": "Do you have any allergies to medications, foods, or environmental factors? If so, what is your reaction?",
+                "required": false
+              }
+            ]
+          },
+          {
+            "linkId": "social-family-history-page",
+            "type": "group",
+            "text": "Social & Family History",
+            "item": [
+              {
+                "linkId": "tobacco-use",
+                "type": "boolean",
+                "text": "Do you smoke, vape, or use other tobacco products?",
+                "required": false
+              },
+              {
+                "linkId": "alcohol-use",
+                "type": "string",
+                "text": "How often do you consume alcohol, and how many drinks do you typically have in a week?",
+                "required": false
+              },
+              {
+                "linkId": "recreational-drug-use",
+                "type": "boolean",
+                "text": "Do you use any recreational drugs?",
+                "required": false
+              },
+              {
+                "linkId": "family-history",
+                "type": "string",
+                "text": "Is there a history of major medical conditions (like cancer, heart disease, or diabetes) in your immediate family?",
+                "required": false
+              }
+            ]
+          },
+          {
+            "linkId": "vitals-wellness-page",
+            "type": "group",
+            "text": "Home Vitals & General Wellness",
+            "item": [
+              {
+                "linkId": "home-vitals",
+                "type": "string",
+                "text": "Do you have a way to measure your vitals at home? If so, what is your most recent blood pressure, heart rate, temperature, or weight?",
+                "required": false
+              },
+              {
+                "linkId": "appetite-sleep-energy-changes",
+                "type": "string",
+                "text": "Have you had any recent changes in your appetite, sleep patterns, or energy levels?",
+                "required": false
+              },
+              {
+                "linkId": "phq2-screening",
+                "type": "integer",
+                "text": "Over the past two weeks, how often have you been bothered by feeling down, depressed, or hopeless? (0 = Not at all, 1 = Several days, 2 = More than half the days, 3 = Nearly every day)",
+                "required": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

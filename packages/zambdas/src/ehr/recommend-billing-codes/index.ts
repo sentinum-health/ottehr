@@ -1,7 +1,7 @@
 import { APIGatewayProxyResult } from 'aws-lambda';
 import { fixAndParseJsonObjectFromString, getSecret, SecretsKeys } from 'utils';
 import { topLevelCatch, wrapHandler, ZambdaInput } from '../../shared';
-import { invokeChatbot } from '../../shared/ai';
+import { invokeChatbotVertexAI } from '../../shared/ai';
 import { validateRequestParameters } from './validateRequestParameters';
 
 export const index = wrapHandler(
@@ -58,7 +58,7 @@ export const index = wrapHandler(
         prompt += ` The total time spent on the procedure was: ${timeSpent}.`;
       }
 
-      const aiResponseString = (await invokeChatbot([{ role: 'user', content: prompt }], secrets)).content.toString();
+      const aiResponseString = await invokeChatbotVertexAI([{ text: prompt }], secrets);
       console.log(aiResponseString);
 
       let aiResponseObject;

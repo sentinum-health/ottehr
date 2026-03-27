@@ -627,6 +627,20 @@ export const performTransactionalFhirRequests = async (input: TransactionInput):
     resource: confirmationTextTask,
   };
 
+  const teleheathIntakeTaskRequests: BatchInputPostRequest<Task>[] = [];
+  if (serviceMode === ServiceMode.virtual) {
+    const teleheathIntakeTask = getTaskResource(
+      TaskIndicator.teleheathIntake,
+      `Send telehealth clinical intake to ${getFullestAvailableName(patientToUse)}`,
+      apptUrl
+    );
+    teleheathIntakeTaskRequests.push({
+      method: 'POST',
+      url: '/Task',
+      resource: teleheathIntakeTask,
+    });
+  }
+
   const postAccountRequests: BatchInputPostRequest<Account>[] = [];
   if (createPatientRequest?.fullUrl) {
     const accountResource: Account = {
@@ -667,6 +681,7 @@ export const performTransactionalFhirRequests = async (input: TransactionInput):
       postEncRequest,
       postQuestionnaireResponseRequest,
       taskRequest,
+      ...teleheathIntakeTaskRequests,
     ],
   };
   console.log('making transaction request');

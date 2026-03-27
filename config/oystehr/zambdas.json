@@ -1305,6 +1305,32 @@
       "runtime": "nodejs22.x",
       "src": "src/ehr/print-chart-data/make-medication-history-pdf/index",
       "zip": ".dist/zips/make-medication-history-pdf.zip"
+    },
+    "SUB-SEND-TELEHEALTH-INTAKE": {
+      "name": "sub-send-telehealth-intake",
+      "type": "subscription",
+      "runtime": "nodejs22.x",
+      "src": "src/subscriptions/appointment/sub-send-telehealth-intake/index",
+      "zip": ".dist/zips/sub-send-telehealth-intake.zip",
+      "subscription": {
+        "criteria": "Task?code=https://fhir.ottehr.com/CodeSystem/ottehr-system-task|send-telehealth-intake&status=requested",
+        "reason": "Send telehealth clinical intake form to patient",
+        "event": "create"
+      }
+    },
+    "GET-TELEHEALTH-INTAKE": {
+      "name": "get-telehealth-intake",
+      "type": "http_open",
+      "runtime": "nodejs22.x",
+      "src": "src/patient/telehealth-clinical-intake/get-telehealth-intake/index",
+      "zip": ".dist/zips/get-telehealth-intake.zip"
+    },
+    "SUBMIT-TELEHEALTH-INTAKE": {
+      "name": "submit-telehealth-intake",
+      "type": "http_open",
+      "runtime": "nodejs22.x",
+      "src": "src/patient/telehealth-clinical-intake/submit-telehealth-intake/index",
+      "zip": ".dist/zips/submit-telehealth-intake.zip"
     }
   },
   "fhirResources": {

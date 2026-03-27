@@ -86,65 +86,54 @@ const AI_RESPONSE_KEY_TO_FIELD = {
   procedures: AiObservationField.Procedures,
 };
 
-export async function invokeChatbotVertexAI(input: MessageContentComplex[], secrets: Secrets | null): Promise<string> {
-  // call the vertex ai with fetch
-  const GOOGLE_CLOUD_PROJECT_ID = getSecret(SecretsKeys.GOOGLE_CLOUD_PROJECT_ID, secrets);
-  const GOOGLE_CLOUD_API_KEY = getSecret(SecretsKeys.GOOGLE_CLOUD_API_KEY, secrets);
+const GEMINI_MODEL = 'gemini-3-flash-preview';
+
+function makeGeminiRequest(apiKey: string, contents: object[]): Promise<Response> {
+  return fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents, generationConfig: { temperature: 0 } }),
+    }
+  );
+}
+
+async function invokeGeminiWithRetry(apiKey: string, contents: object[]): Promise<string> {
   const RETRY_COUNT = 3;
   const FIRST_DELAY_MS = 3000;
   const JITTER = 0.01;
-
-  const shouldRetry = (status: number): boolean => {
-    // Retry on rate limiting and server errors
-    // these http status codes were chosen by an AI and while they look reasonable they are suspect
-    return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
-  };
+  const shouldRetry = (status: number): boolean =>
+    status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
 
   const backoffTimes = Array.from({ length: RETRY_COUNT }, (_, i) =>
-    // This ends up with an array of exponential backoff times with small perturbations like [ 0, 3002, 5964, 12077, 24109 ]
-    // for more information about this approach see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
     i === 0 ? 0 : 2 ** (i - 1) * FIRST_DELAY_MS * (1 - JITTER + Math.random() * JITTER * 2)
   );
 
   let resolved = false;
   const requests = backoffTimes.map(async (backoffTime) => {
     await new Promise((resolve) => setTimeout(resolve, backoffTime));
-
-    if (resolved) return null; // Skip if already resolved
-
+    if (resolved) return null;
     try {
-      const response = await fetch(
-        `https://aiplatform.googleapis.com/v1/projects/${GOOGLE_CLOUD_PROJECT_ID}/locations/global/publishers/google/models/gemini-2.5-flash-lite:generateContent?key=${GOOGLE_CLOUD_API_KEY}`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [input] }],
-            generationConfig: {
-              temperature: 0,
-            },
-          }),
-        }
-      );
-
-      if (!response.ok && shouldRetry(response.status)) {
-        throw new Error(`Retryable error: ${response.status}`);
-      }
-
-      if (response.ok) {
-        resolved = true;
-      }
+      const response = await makeGeminiRequest(apiKey, contents);
+      if (!response.ok && shouldRetry(response.status)) throw new Error(`Retryable error: ${response.status}`);
+      if (response.ok) resolved = true;
       return response;
     } catch (error) {
-      console.error('Error invoking Vertex AI:', error);
       captureException(error);
       throw error;
     }
   });
 
   const response = await (await Promise.any(requests))?.json();
-
   console.log(JSON.stringify(response));
   return response.candidates[0].content.parts[0].text;
+}
+
+export async function invokeChatbotVertexAI(input: MessageContentComplex[], secrets: Secrets | null): Promise<string> {
+  const apiKey = getSecret(SecretsKeys.GEMINI_API_KEY, secrets);
+  const contents = [{ role: 'user', parts: input }];
+  return invokeGeminiWithRetry(apiKey, contents);
 }
 
 export async function invokeChatbot(input: BaseMessageLike[], secrets: Secrets | null): Promise<AIMessageChunk> {
@@ -160,6 +149,19 @@ export async function invokeChatbot(input: BaseMessageLike[], secrets: Secrets |
     });
   }
   return chatbot.invoke(input);
+}
+
+// Multi-turn Gemini conversation (maps role:'assistant' → role:'model' for Gemini API)
+export async function invokeChatbotVertexAIConversation(
+  messages: Array<{ role: string; content: string }>,
+  secrets: Secrets | null
+): Promise<string> {
+  const apiKey = getSecret(SecretsKeys.GEMINI_API_KEY, secrets);
+  const contents = messages.map((msg) => ({
+    role: msg.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: msg.content }],
+  }));
+  return invokeGeminiWithRetry(apiKey, contents);
 }
 
 export async function createResourcesFromAiInterview(

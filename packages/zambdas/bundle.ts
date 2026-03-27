@@ -192,14 +192,38 @@ const zipInChunks = async (zambdas: ZambdaSpec[], assetsDir: string, assetsPath:
   }
 };
 
+const parseOnlyFlag = (): string[] => {
+  const onlyArg = process.argv.find((a) => a.startsWith('--only='));
+  if (!onlyArg) return [];
+  return onlyArg
+    .replace('--only=', '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+};
+
 const main = async (): Promise<void> => {
   console.log('Starting to bundle and zip Zambdas...');
   const { $ } = await import('execa');
 
-  await $({ stdio: 'inherit' })`rm -rf ./.dist`;
-  await fs.promises.mkdir('.dist/zips', { recursive: true });
+  const onlyNames = parseOnlyFlag();
+  const isPartialBuild = onlyNames.length > 0;
 
-  const zambdas = zambdasList();
+  if (isPartialBuild) {
+    console.log(`Partial build: only bundling ${onlyNames.join(', ')}`);
+    await fs.promises.mkdir('.dist/zips', { recursive: true });
+  } else {
+    await $({ stdio: 'inherit' })`rm -rf ./.dist`;
+    await fs.promises.mkdir('.dist/zips', { recursive: true });
+  }
+
+  const allZambdas = zambdasList();
+  const zambdas = isPartialBuild ? allZambdas.filter((z) => onlyNames.includes(z.name)) : allZambdas;
+
+  if (isPartialBuild && zambdas.length === 0) {
+    console.error(`No zambdas matched: ${onlyNames.join(', ')}`);
+    process.exit(1);
+  }
   console.log('Bundling...');
   console.time('Bundle time');
 

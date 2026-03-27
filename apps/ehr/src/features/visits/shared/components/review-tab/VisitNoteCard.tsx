@@ -18,6 +18,7 @@ import { SectionList } from '../SectionList';
 import { AdditionalQuestionsContainer } from './components/AdditionalQuestionsContainer';
 import { AllergiesContainer } from './components/AllergiesContainer';
 import { AssessmentContainer } from './components/AssessmentContainer';
+import { ClinicalIntakeCard } from './components/ClinicalIntakeCard';
 import { CPTCodesContainer } from './components/CPTCodesContainer';
 import { EMCodeContainer } from './components/EMCodeContainer';
 import { ExaminationContainer } from './components/ExaminationContainer';
@@ -81,7 +82,10 @@ export const VisitNoteCard: FC = () => {
   const showVitalsObservations =
     !!(vitalsObservations && vitalsObservations.length > 0) || !!(vitalsNotes && vitalsNotes.length > 0);
 
+  const { clinicalIntakeQR } = useAppointmentData();
+
   const sections = [
+    !!clinicalIntakeQR && <ClinicalIntakeCard />,
     <PatientInformationContainer />,
     <VisitDetailsContainer />,
     showHistoryOfPresentIllness && <HistoryOfPresentIllnessContainer />,

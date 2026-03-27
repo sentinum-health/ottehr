@@ -20,6 +20,7 @@ export default (env: any): Record<string, any> => {
     IstanbulPlugin({
       include: 'src/*',
       extension: ['.js', '.ts', '.tsx'],
+      requireEnv: true,
     }),
   ];
 

@@ -12,6 +12,7 @@ import { dataTestIds } from 'src/constants/data-test-ids';
 import { IconButtonContained } from 'src/features/visits/shared/components/IconButtonContained';
 import { useVideoCallStore } from '../../state/video-call/video-call.store';
 import { CallSettings } from './CallSettings';
+import { ScribeSession } from './ScribeSession';
 
 export const VideoControls: FC = () => {
   const theme = useTheme();
@@ -51,6 +52,7 @@ export const VideoControls: FC = () => {
           gap: 2,
         }}
       >
+        <ScribeSession />
         <IconButtonContained onClick={toggleVideo} variant="primary.lighter">
           {isVideoEnabled ? (
             <VideocamIcon sx={{ color: theme.palette.primary.contrastText }} />

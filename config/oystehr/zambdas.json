@@ -1331,6 +1331,20 @@
       "runtime": "nodejs22.x",
       "src": "src/patient/telehealth-clinical-intake/submit-telehealth-intake/index",
       "zip": ".dist/zips/submit-telehealth-intake.zip"
+    },
+    "START-SCRIBE-SESSION": {
+      "name": "start-scribe-session",
+      "type": "http_auth",
+      "runtime": "nodejs22.x",
+      "src": "src/ehr/start-scribe-session/index",
+      "zip": ".dist/zips/start-scribe-session.zip"
+    },
+    "SCRIBE-WEBHOOK": {
+      "name": "scribe-webhook",
+      "type": "http_open",
+      "runtime": "nodejs22.x",
+      "src": "src/ehr/scribe-webhook/index",
+      "zip": ".dist/zips/scribe-webhook.zip"
     }
   },
   "fhirResources": {

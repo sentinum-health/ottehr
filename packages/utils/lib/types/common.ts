@@ -777,3 +777,16 @@ export type CPTCodeOption = {
   code: string;
   display: string;
 };
+
+export interface StartScribeSessionInput {
+  encounterId: string;
+  appointmentId: string;
+  patientId: string;
+  providerId: string;
+}
+
+export interface StartScribeSessionResponse {
+  roomName: string;
+  token: string;
+  livekitUrl: string;
+}

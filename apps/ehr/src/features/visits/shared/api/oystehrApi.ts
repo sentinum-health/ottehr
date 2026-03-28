@@ -48,6 +48,8 @@ import {
   SendFaxZambdaInput,
   SignAppointmentInput,
   SignAppointmentResponse,
+  StartScribeSessionInput,
+  StartScribeSessionResponse,
   SyncUserResponse,
   UnassignPractitionerZambdaInput,
   UnassignPractitionerZambdaOutput,
@@ -94,6 +96,7 @@ enum ZambdaNames {
   'search places' = 'search places',
   'inhouse lab resource search' = 'inhouse lab resource search',
   'make medication history pdf' = 'make medication history pdf',
+  'start scribe session' = 'start scribe session',
 }
 
 const zambdasPublicityMap: Record<keyof typeof ZambdaNames, boolean> = {
@@ -129,6 +132,7 @@ const zambdasPublicityMap: Record<keyof typeof ZambdaNames, boolean> = {
   'search places': false,
   'inhouse lab resource search': false,
   'make medication history pdf': false,
+  'start scribe session': false,
 };
 
 export type OystehrTelemedAPIClient = ReturnType<typeof getOystehrTelemedAPI>;
@@ -169,6 +173,7 @@ export const getOystehrTelemedAPI = (
   searchPlaces: typeof searchPlaces;
   getCreateInHouseLabOrderResources: typeof getCreateInHouseLabOrderResources;
   makeMedicationHistoryPdf: typeof makeMedicationHistoryPdf;
+  startScribeSession: typeof startScribeSession;
 } => {
   const {
     getTelemedAppointmentsZambdaID,
@@ -203,6 +208,7 @@ export const getOystehrTelemedAPI = (
     searchPlacesID,
     inhouseLabResourceSearchID,
     makeMedicationHistoryPdfID,
+    startScribeSessionZambdaID,
   } = params;
 
   const zambdasToIdsMap: Record<keyof typeof ZambdaNames, string | undefined> = {
@@ -238,6 +244,7 @@ export const getOystehrTelemedAPI = (
     'search places': searchPlacesID,
     'inhouse lab resource search': inhouseLabResourceSearchID,
     'make medication history pdf': makeMedicationHistoryPdfID,
+    'start scribe session': startScribeSessionZambdaID,
   };
   const isAppLocalProvided = params.isAppLocal != null;
 
@@ -416,6 +423,10 @@ export const getOystehrTelemedAPI = (
     return await makeZapRequest('make medication history pdf', parameters);
   };
 
+  const startScribeSession = async (parameters: StartScribeSessionInput): Promise<StartScribeSessionResponse> => {
+    return await makeZapRequest('start scribe session', parameters);
+  };
+
   return {
     getTelemedAppointments,
     initTelemedSession,
@@ -449,5 +460,6 @@ export const getOystehrTelemedAPI = (
     searchPlaces,
     getCreateInHouseLabOrderResources,
     makeMedicationHistoryPdf,
+    startScribeSession,
   };
 };

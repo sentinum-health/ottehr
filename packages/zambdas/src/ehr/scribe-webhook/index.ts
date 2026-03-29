@@ -54,7 +54,14 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     const { hmac_signature, ...payloadBody } = input.body as unknown as ScribeWebhookPayload;
     const { encounter_id, patient_id, conditions, medications, observations, soap_note } = payloadBody;
 
+    console.log(
+      `[scribe-webhook] received: encounter=${encounter_id} patient=${patient_id} ` +
+        `conditions=${conditions?.length ?? 0} medications=${medications?.length ?? 0} ` +
+        `observations=${observations?.length ?? 0} soap_note=${soap_note ? 'yes' : 'no'}`
+    );
+
     if (!encounter_id || !patient_id) {
+      console.warn('[scribe-webhook] Missing required fields: encounter_id or patient_id');
       return {
         statusCode: 400,
         body: JSON.stringify({ message: 'encounter_id and patient_id are required' }),
@@ -62,18 +69,28 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     }
 
     const scribeSigningSecret = getSecret(SecretsKeys.SCRIBE_SIGNING_SECRET, input.secrets);
+    console.log(
+      `[scribe-webhook] SCRIBE_SIGNING_SECRET set=${Boolean(
+        scribeSigningSecret && !scribeSigningSecret.startsWith('#{var')
+      )}`
+    );
 
-    if (!verifyHmac(payloadBody, hmac_signature, scribeSigningSecret)) {
+    const hmacValid = verifyHmac(payloadBody, hmac_signature, scribeSigningSecret);
+    if (!hmacValid) {
+      console.warn(
+        '[scribe-webhook] HMAC validation failed — check SCRIBE_SIGNING_SECRET matches Python agent signing_key'
+      );
       return {
         statusCode: 401,
         body: JSON.stringify({ message: 'Invalid HMAC signature' }),
       };
     }
+    console.log('[scribe-webhook] HMAC validated OK');
 
     if (!cachedToken) {
       cachedToken = await getAuth0Token(input.secrets);
     } else {
-      console.log('already have token');
+      console.log('[scribe-webhook] reusing cached M2M token');
     }
 
     const oystehr = createOystehrClient(cachedToken, input.secrets);
@@ -84,6 +101,7 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     const createPromises: Promise<unknown>[] = [];
 
     if (conditions && conditions.length > 0) {
+      console.log(`[scribe-webhook] creating ${conditions.length} Condition(s)`);
       for (const cond of conditions) {
         const resource: Condition = {
           resourceType: 'Condition',
@@ -109,6 +127,7 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     }
 
     if (medications && medications.length > 0) {
+      console.log(`[scribe-webhook] creating ${medications.length} MedicationRequest(s)`);
       for (const med of medications) {
         const resource: MedicationRequest = {
           resourceType: 'MedicationRequest',
@@ -129,6 +148,7 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     }
 
     if (observations && observations.length > 0) {
+      console.log(`[scribe-webhook] creating ${observations.length} Observation(s)`);
       for (const obs of observations) {
         const resource: Observation = {
           resourceType: 'Observation',
@@ -146,6 +166,7 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     }
 
     if (soap_note) {
+      console.log('[scribe-webhook] creating DocumentReference (SOAP note)');
       const noteBase64 = Buffer.from(soap_note, 'utf-8').toString('base64');
       const resource: DocumentReference = {
         resourceType: 'DocumentReference',
@@ -174,9 +195,17 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
       createPromises.push(oystehr.fhir.create(resource));
     }
 
-    await Promise.all(createPromises);
+    const results = await Promise.allSettled(createPromises);
+    const failed = results.filter((r) => r.status === 'rejected');
+    if (failed.length > 0) {
+      failed.forEach((r, i) => {
+        const reason = r.status === 'rejected' ? r.reason : '';
+        console.error(`[scribe-webhook] resource creation ${i} failed:`, reason);
+      });
+      throw new Error(`${failed.length}/${createPromises.length} FHIR resources failed to create`);
+    }
 
-    console.log(`Scribe webhook processed: encounter=${encounter_id}, resources created=${createPromises.length}`);
+    console.log(`[scribe-webhook] complete: encounter=${encounter_id} resources created=${createPromises.length}`);
 
     return {
       statusCode: 200,

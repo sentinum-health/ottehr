@@ -21,8 +21,24 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
     const scribeWebhookZambdaId = getSecret(SecretsKeys.SCRIBE_WEBHOOK_ZAMBDA_ID, input.secrets);
     const oystehrBaseUrl = getSecret(SecretsKeys.OYSTEHR_BASE_URL, input.secrets);
 
+    const secretsResolved = {
+      LIVEKIT_API_KEY: Boolean(livekitApiKey && !livekitApiKey.startsWith('#{var')),
+      LIVEKIT_API_SECRET: Boolean(livekitApiSecret && !livekitApiSecret.startsWith('#{var')),
+      LIVEKIT_URL: Boolean(livekitUrl && !livekitUrl.startsWith('#{var')),
+      SCRIBE_SIGNING_SECRET: Boolean(scribeSigningSecret && !scribeSigningSecret.startsWith('#{var')),
+      SCRIBE_WEBHOOK_ZAMBDA_ID: Boolean(scribeWebhookZambdaId && !scribeWebhookZambdaId.startsWith('#{var')),
+      OYSTEHR_BASE_URL: Boolean(oystehrBaseUrl && !oystehrBaseUrl.startsWith('#{var')),
+    };
+    console.log('[start-scribe-session] secrets resolved:', JSON.stringify(secretsResolved));
+    if (Object.values(secretsResolved).some((v) => !v)) {
+      console.warn(
+        '[start-scribe-session] one or more secrets are unresolved (#{var/...}) — set env vars before testing'
+      );
+    }
+
     const webhookUrl = `${oystehrBaseUrl}/zambda/${scribeWebhookZambdaId}/execute-public`;
     const roomName = `scribe-${encounterId}-${Date.now()}`;
+    console.log(`[start-scribe-session] creating room=${roomName} webhookUrl=${webhookUrl} livekitUrl=${livekitUrl}`);
 
     const roomMetadata = JSON.stringify({
       encounter_id: encounterId,
@@ -39,6 +55,7 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
       emptyTimeout: 300,
       maxParticipants: 10,
     });
+    console.log(`[start-scribe-session] LiveKit room created: ${roomName}`);
 
     const token = new AccessToken(livekitApiKey, livekitApiSecret, {
       identity: `provider-${providerId}`,
@@ -53,7 +70,7 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
     });
     const jwt = await token.toJwt();
 
-    console.log(`Scribe session created: room=${roomName}, encounter=${encounterId}`);
+    console.log(`[start-scribe-session] token generated, session ready: room=${roomName} encounter=${encounterId}`);
 
     return {
       statusCode: 200,

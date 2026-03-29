@@ -126,7 +126,11 @@ async function invokeGeminiWithRetry(apiKey: string, contents: object[]): Promis
   });
 
   const response = await (await Promise.any(requests))?.json();
-  console.log(JSON.stringify(response));
+  if (!response?.candidates || response.candidates.length === 0) {
+    const errDetail = JSON.stringify(response?.error ?? response ?? 'no response');
+    console.error(`[Gemini] No candidates in response: ${errDetail}`);
+    throw new Error(`Gemini returned no candidates: ${errDetail}`);
+  }
   return response.candidates[0].content.parts[0].text;
 }
 

@@ -19,7 +19,7 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
     const livekitUrl = getSecret(SecretsKeys.LIVEKIT_URL, input.secrets);
     const scribeSigningSecret = getSecret(SecretsKeys.SCRIBE_SIGNING_SECRET, input.secrets);
     const scribeWebhookZambdaId = getSecret(SecretsKeys.SCRIBE_WEBHOOK_ZAMBDA_ID, input.secrets);
-    const oystehrBaseUrl = getSecret(SecretsKeys.OYSTEHR_BASE_URL, input.secrets);
+    const projectApi = getSecret(SecretsKeys.PROJECT_API, input.secrets);
 
     const secretsResolved = {
       LIVEKIT_API_KEY: Boolean(livekitApiKey && !livekitApiKey.startsWith('#{var')),
@@ -27,7 +27,7 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
       LIVEKIT_URL: Boolean(livekitUrl && !livekitUrl.startsWith('#{var')),
       SCRIBE_SIGNING_SECRET: Boolean(scribeSigningSecret && !scribeSigningSecret.startsWith('#{var')),
       SCRIBE_WEBHOOK_ZAMBDA_ID: Boolean(scribeWebhookZambdaId && !scribeWebhookZambdaId.startsWith('#{var')),
-      OYSTEHR_BASE_URL: Boolean(oystehrBaseUrl && !oystehrBaseUrl.startsWith('#{var')),
+      PROJECT_API: Boolean(projectApi && !projectApi.startsWith('#{var')),
     };
     console.log('[start-scribe-session] secrets resolved:', JSON.stringify(secretsResolved));
     if (Object.values(secretsResolved).some((v) => !v)) {
@@ -36,7 +36,8 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
       );
     }
 
-    const webhookUrl = `${oystehrBaseUrl}/zambda/${scribeWebhookZambdaId}/execute-public`;
+    // PROJECT_API is already wired (e.g. https://project-api.zapehr.com/v1)
+    const webhookUrl = `${projectApi}/zambda/${scribeWebhookZambdaId}/execute-public`;
     const roomName = `scribe-${encounterId}-${Date.now()}`;
     console.log(`[start-scribe-session] creating room=${roomName} webhookUrl=${webhookUrl} livekitUrl=${livekitUrl}`);
 

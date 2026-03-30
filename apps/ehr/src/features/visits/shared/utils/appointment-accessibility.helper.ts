@@ -15,7 +15,7 @@ import { AppFlags } from '../stores/contexts/useAppFlags';
 
 export type GetAppointmentAccessibilityDataProps = {
   locationVirtual?: Location;
-  encounter: Encounter;
+  encounter?: Encounter;
   appointment?: Appointment;
   user?: EvolveUser;
   featureFlags: Partial<AppFlags>;
@@ -32,7 +32,7 @@ export type GetAppointmentAccessibilityDataResult = {
   isAppointmentReadOnly: boolean;
   isCurrentUserHasAccessToAppointment: boolean;
   isAppointmentLocked: boolean;
-  visitType: EncounterVisitType;
+  visitType?: EncounterVisitType;
 };
 
 export const getAppointmentAccessibilityData = ({
@@ -49,10 +49,10 @@ export const getAppointmentAccessibilityData = ({
   const isPractitionerLicensedInState =
     !!state && !!licensedPractitionerStates && licensedPractitionerStates.includes(state as StateType);
 
-  const status = getTelemedVisitStatus(encounter.status, appointment?.status);
+  const status = getTelemedVisitStatus(encounter?.status ?? '', appointment?.status);
 
   const isEncounterAssignedToCurrentPractitioner =
-    !!user?.profileResource && checkEncounterHasPractitioner(encounter, user.profileResource);
+    !!user?.profileResource && !!encounter && checkEncounterHasPractitioner(encounter, user.profileResource);
 
   const isStatusEditable =
     !!status && ![TelemedAppointmentStatusEnum.complete, TelemedAppointmentStatusEnum.ready].includes(status);
@@ -63,7 +63,7 @@ export const getAppointmentAccessibilityData = ({
 
   // Check if appointment is locked via meta tag
   const isAppointmentLockedByMetaTag = appointment ? isAppointmentLocked(appointment) : false;
-  const visitType = getEncounterVisitType(encounter);
+  const visitType = encounter ? getEncounterVisitType(encounter) : undefined;
   const isFollowup = visitType === 'follow-up';
 
   const isAppointmentReadOnly = (() => {

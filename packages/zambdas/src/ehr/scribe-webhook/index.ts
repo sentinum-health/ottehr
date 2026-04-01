@@ -1,11 +1,13 @@
 import { APIGatewayProxyResult } from 'aws-lambda';
 import { createHmac, timingSafeEqual } from 'crypto';
-import { Condition, DocumentReference, MedicationRequest, Observation } from 'fhir/r4b';
+import { Condition, MedicationStatement, Observation } from 'fhir/r4b';
 import { getSecret, SecretsKeys } from 'utils';
 import { createOystehrClient, getAuth0Token, topLevelCatch, wrapHandler, ZambdaInput } from '../../shared';
 
 // M2M token cached across warm lambda invocations
 let cachedToken: string;
+
+const PRIVATE_EXTENSION_BASE_URL = 'https://fhir.zapehr.com/r4/StructureDefinitions';
 
 interface ScribeCondition {
   icd10_code: string;
@@ -51,7 +53,7 @@ function verifyHmac(payload: Omit<ScribeWebhookPayload, 'hmac_signature'>, signa
 
 export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): Promise<APIGatewayProxyResult> => {
   try {
-    const { hmac_signature, ...payloadBody } = input.body as unknown as ScribeWebhookPayload;
+    const { hmac_signature, ...payloadBody } = JSON.parse(input.body as string) as ScribeWebhookPayload;
     const { encounter_id, patient_id, conditions, medications, observations, soap_note } = payloadBody;
 
     console.log(
@@ -100,53 +102,57 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
 
     const createPromises: Promise<unknown>[] = [];
 
+    // Runtime guard: LLMs can return unexpected types; ensure note text is always a plain string.
+    const toNoteText = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
+    // Conditions → Condition with 'diagnosis' meta tag (shows in Assessment tab)
     if (conditions && conditions.length > 0) {
-      console.log(`[scribe-webhook] creating ${conditions.length} Condition(s)`);
+      console.log(`[scribe-webhook] creating ${conditions.length} Condition(s) with diagnosis meta tag`);
       for (const cond of conditions) {
+        const noteText = toNoteText(cond.notes);
         const resource: Condition = {
           resourceType: 'Condition',
+          meta: {
+            tag: [{ code: 'diagnosis', system: `${PRIVATE_EXTENSION_BASE_URL}/diagnosis` }],
+          },
           clinicalStatus: {
             coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-clinical', code: 'active' }],
           },
           code: {
-            coding: [
-              {
-                system: 'http://hl7.org/fhir/sid/icd-10',
-                code: cond.icd10_code,
-                display: cond.display,
-              },
-            ],
+            coding: [{ system: 'http://hl7.org/fhir/sid/icd-10', code: cond.icd10_code, display: cond.display }],
             text: cond.display,
           },
           subject: { reference: patientRef },
           encounter: { reference: encounterRef },
-          note: cond.notes ? [{ text: cond.notes }] : undefined,
+          note: noteText ? [{ text: noteText }] : undefined,
         };
         createPromises.push(oystehr.fhir.create(resource));
       }
     }
 
+    // Medications → MedicationStatement with 'current-medication' meta tag (shows in Medical History tab)
     if (medications && medications.length > 0) {
-      console.log(`[scribe-webhook] creating ${medications.length} MedicationRequest(s)`);
+      console.log(
+        `[scribe-webhook] creating ${medications.length} MedicationStatement(s) with current-medication meta tag`
+      );
       for (const med of medications) {
-        const resource: MedicationRequest = {
-          resourceType: 'MedicationRequest',
-          status: 'draft',
-          intent: 'proposal',
+        const dosageText = [med.dose, med.frequency, med.route].filter(Boolean).join(', ');
+        const resource: MedicationStatement = {
+          resourceType: 'MedicationStatement',
+          meta: {
+            tag: [{ code: 'current-medication', system: `${PRIVATE_EXTENSION_BASE_URL}/current-medication` }],
+          },
+          status: 'active',
           medicationCodeableConcept: { text: med.name },
           subject: { reference: patientRef },
-          encounter: { reference: encounterRef },
-          dosageInstruction: [
-            {
-              text: [med.dose, med.frequency, med.route].filter(Boolean).join(', ') || undefined,
-              route: med.route ? { text: med.route } : undefined,
-            },
-          ],
+          context: { reference: encounterRef },
+          dosage: dosageText ? [{ text: dosageText }] : undefined,
         };
         createPromises.push(oystehr.fhir.create(resource));
       }
     }
 
+    // Observations → raw LOINC-coded Observations (stored as clinical data, not wired to vitals tab)
     if (observations && observations.length > 0) {
       console.log(`[scribe-webhook] creating ${observations.length} Observation(s)`);
       for (const obs of observations) {
@@ -165,32 +171,20 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
       }
     }
 
-    if (soap_note) {
-      console.log('[scribe-webhook] creating DocumentReference (SOAP note)');
-      const noteBase64 = Buffer.from(soap_note, 'utf-8').toString('base64');
-      const resource: DocumentReference = {
-        resourceType: 'DocumentReference',
-        status: 'current',
-        type: {
-          coding: [
-            {
-              system: 'http://loinc.org',
-              code: '11506-3',
-              display: 'Progress note',
-            },
+    // SOAP note → Condition with 'history-of-present-illness' meta tag (shows in HPI tab)
+    const soapNoteText = toNoteText(soap_note);
+    if (soapNoteText) {
+      console.log('[scribe-webhook] creating Condition (history-of-present-illness) from SOAP note');
+      const resource: Condition = {
+        resourceType: 'Condition',
+        meta: {
+          tag: [
+            { code: 'history-of-present-illness', system: `${PRIVATE_EXTENSION_BASE_URL}/history-of-present-illness` },
           ],
         },
         subject: { reference: patientRef },
-        context: { encounter: [{ reference: encounterRef }] },
-        content: [
-          {
-            attachment: {
-              contentType: 'text/plain',
-              data: noteBase64,
-              title: 'AI Scribe SOAP Note',
-            },
-          },
-        ],
+        encounter: { reference: encounterRef },
+        note: [{ text: soapNoteText }],
       };
       createPromises.push(oystehr.fhir.create(resource));
     }
@@ -200,7 +194,11 @@ export const index = wrapHandler('scribe-webhook', async (input: ZambdaInput): P
     if (failed.length > 0) {
       failed.forEach((r, i) => {
         const reason = r.status === 'rejected' ? r.reason : '';
-        console.error(`[scribe-webhook] resource creation ${i} failed:`, reason);
+        console.error(
+          `[scribe-webhook] resource creation ${i} failed:`,
+          reason instanceof Error ? reason.message : reason,
+          (reason as any)?.cause ? JSON.stringify((reason as any).cause) : ''
+        );
       });
       throw new Error(`${failed.length}/${createPromises.length} FHIR resources failed to create`);
     }

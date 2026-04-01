@@ -13,6 +13,7 @@ import { useVideoCallStore } from '../../state/video-call/video-call.store';
 import InviteParticipant from '../appointment/InviteParticipant';
 import { AppointmentFooterButton } from './AppointmentFooterButton';
 import { AppointmentFooterEndVisitButton } from './AppointmentFooterEndVisitButton';
+import { ScribeSession } from './ScribeSession';
 
 export const AppointmentFooter: FC = () => {
   const theme = useTheme();
@@ -81,11 +82,11 @@ export const AppointmentFooter: FC = () => {
                   </>
                 )}
 
+              {appointmentAccessibility.isCurrentUserHasAccessToAppointment && <ScribeSession />}
+
               {appointmentAccessibility.isEncounterAssignedToCurrentPractitioner &&
                 appointmentAccessibility.status === TelemedAppointmentStatusEnum['on-video'] && (
-                  <>
-                    <AppointmentFooterEndVisitButton />
-                  </>
+                  <AppointmentFooterEndVisitButton />
                 )}
             </Box>
           </Box>

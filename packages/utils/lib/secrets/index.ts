@@ -59,4 +59,6 @@ export enum SecretsKeys {
   LIVEKIT_URL = 'LIVEKIT_URL',
   SCRIBE_SIGNING_SECRET = 'SCRIBE_SIGNING_SECRET',
   SCRIBE_WEBHOOK_ZAMBDA_ID = 'SCRIBE_WEBHOOK_ZAMBDA_ID',
+  // Optional override for local dev — if set, used directly instead of constructing from PROJECT_API + SCRIBE_WEBHOOK_ZAMBDA_ID
+  SCRIBE_WEBHOOK_URL = 'SCRIBE_WEBHOOK_URL',
 }

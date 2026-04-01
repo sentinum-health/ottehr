@@ -1,11 +1,13 @@
 import { APIGatewayProxyResult } from 'aws-lambda';
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
-import { getSecret, SecretsKeys, StartScribeSessionInput } from 'utils';
+import { getOptionalSecret, getSecret, SecretsKeys, StartScribeSessionInput } from 'utils';
 import { topLevelCatch, wrapHandler, ZambdaInput } from '../../shared';
 
 export const index = wrapHandler('start-scribe-session', async (input: ZambdaInput): Promise<APIGatewayProxyResult> => {
   try {
-    const { encounterId, appointmentId, patientId, providerId } = input.body as unknown as StartScribeSessionInput;
+    const { encounterId, appointmentId, patientId, providerId } = JSON.parse(
+      input.body as string
+    ) as StartScribeSessionInput;
 
     if (!encounterId || !appointmentId || !patientId || !providerId) {
       return {
@@ -20,6 +22,9 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
     const scribeSigningSecret = getSecret(SecretsKeys.SCRIBE_SIGNING_SECRET, input.secrets);
     const scribeWebhookZambdaId = getSecret(SecretsKeys.SCRIBE_WEBHOOK_ZAMBDA_ID, input.secrets);
     const projectApi = getSecret(SecretsKeys.PROJECT_API, input.secrets);
+    // SCRIBE_WEBHOOK_URL overrides the constructed URL — use this when the zambda execution
+    // base URL differs from PROJECT_API (e.g. zambda-api.zapehr.com vs project-api.zapehr.com)
+    const scribeWebhookUrlOverride = getOptionalSecret(SecretsKeys.SCRIBE_WEBHOOK_URL, input.secrets);
 
     const secretsResolved = {
       LIVEKIT_API_KEY: Boolean(livekitApiKey && !livekitApiKey.startsWith('#{var')),
@@ -36,8 +41,9 @@ export const index = wrapHandler('start-scribe-session', async (input: ZambdaInp
       );
     }
 
-    // PROJECT_API is already wired (e.g. https://project-api.zapehr.com/v1)
-    const webhookUrl = `${projectApi}/zambda/${scribeWebhookZambdaId}/execute-public`;
+    // Use explicit override if set (e.g. https://zambda-api.zapehr.com/v1/zambda/{id}/execute)
+    // otherwise construct from PROJECT_API (fallback for backwards compatibility)
+    const webhookUrl = scribeWebhookUrlOverride || `${projectApi}/zambda/${scribeWebhookZambdaId}/execute-public`;
     const roomName = `scribe-${encounterId}-${Date.now()}`;
     console.log(`[start-scribe-session] creating room=${roomName} webhookUrl=${webhookUrl} livekitUrl=${livekitUrl}`);
 
